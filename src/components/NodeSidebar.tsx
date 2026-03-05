@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FlowNode, FlowEdge } from "../types/flow";
 
 interface NodeSidebarProps {
@@ -6,33 +6,15 @@ interface NodeSidebarProps {
   edges: FlowEdge[];
   selectedNode: FlowNode | null;
   onRenameNode: (oldId: string, newId: string) => void;
-  onUpdateNode: (nodeId: string, patch: Partial<Omit<FlowNode, 'id'>>) => void;
+  onUpdateNode: (nodeId: string, patch: Partial<Omit<FlowNode, "id">>) => void;
   onDeleteNode: (nodeId: string) => void;
   onSetStartNode: (nodeId: string) => void;
   onAddOutgoingEdge: (sourceId: string) => void;
-  onUpdateEdge: (edgeId: string, patch: Partial<Omit<FlowEdge, 'id' | 'source'>>) => void;
+  onUpdateEdge: (
+    edgeId: string,
+    patch: Partial<Omit<FlowEdge, "id" | "source">>,
+  ) => void;
   onDeleteEdge: (edgeId: string) => void;
-}
-
-
-const EdgeItem = ({ edge, nodes }: { edge: FlowEdge, nodes: FlowNode[] }) => {
-  return (
-    <div className="rounded-md border border-slate-200 p-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-slate-500">{edge.id}</span>
-        <button className="text-[11px] font-medium text-rose-600 hover:text-rose-700">Remove</button>
-      </div>
-      <div className="mt-2 space-y-2">
-        <select className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500">
-          <option value="">Select Target</option>
-          {nodes.map((node) => (
-            <option selected={edge.target === node.id} key={node.id} value={node.id}>{node.id}</option>
-          ))}
-        </select>
-        <input className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500" placeholder="Condition" value={edge.condition} />
-      </div>
-    </div>
-  );
 }
 
 export const NodeSidebar = ({
@@ -40,21 +22,45 @@ export const NodeSidebar = ({
   edges,
   selectedNode,
   onRenameNode,
+  onUpdateNode,
+  onUpdateEdge,
+  onSetStartNode,
+  onDeleteNode,
+  onAddOutgoingEdge,
+  onDeleteEdge,
 }: NodeSidebarProps) => {
-    const [renameValue, setRenameValue] = useState(selectedNode?.id ?? "");
+  const [renameValue, setRenameValue] = useState(selectedNode?.id ?? "");
 
-    useEffect(() => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setRenameValue(selectedNode?.id ?? "");
-    }, [selectedNode]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRenameValue(selectedNode?.id ?? "");
+  }, [selectedNode]);
 
+  const outgoingEdges = useMemo(() => {
+    if (!selectedNode) {
+      return [];
+    }
+    return edges.filter((edge) => edge.source === selectedNode.id);
+  }, [edges, selectedNode]);
 
+  const targetNodes = useMemo(() => {
+    return nodes.filter((node) => node.id !== selectedNode?.id);
+  }, [nodes, selectedNode]);
+
+  if(!selectedNode) {
+    return (
+      <aside className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-semibold text-slate-900">Node Editor</h2>
+        <p className="mt-2 text-sm text-slate-500">Select a node on the canvas to edit its properties and outgoing transitions.</p>
+      </aside>
+    );
+  }
   return (
     <aside className="h-full overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-900ˇ">Node Editor</h2>
         {selectedNode && (
-          <button className="rounded-md border border-rose-200 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">
+          <button className="rounded-md border border-rose-200 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50" onClick={() => onDeleteNode(selectedNode.id)}>
             Delete Node
           </button>
         )}
@@ -79,7 +85,9 @@ export const NodeSidebar = ({
               <button
                 type="button"
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
-                onClick={() => onRenameNode(selectedNode.id, renameValue.trim())}
+                onClick={() =>
+                  onRenameNode(selectedNode.id, renameValue.trim())
+                }
               >
                 Rename
               </button>
@@ -98,25 +106,77 @@ export const NodeSidebar = ({
               placeholder="Describle this stepˇ"
               rows={4}
               value={selectedNode?.description || ""}
+              onChange={(e) =>
+                onUpdateNode(selectedNode.id, { description: e.target.value })
+              }
             />
-            <button
-              type="button"
-              className="rounded-md px-3 py-1.5 text-xs font-semibold bg-emerald-100 text-emerald-800"
-            >
-              Start Node
-            </button>
+            {selectedNode.isStart ? (
+              <button
+                type="button"
+                className="rounded-md px-3 py-1.5 text-xs font-semibold bg-emerald-100 text-emerald-800"
+              >
+                Start Node
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="rounded-md px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                onClick={() => onSetStartNode(selectedNode.id)}
+              >
+                Mark as Start
+              </button>
+            )}
           </div>
           <div className="mt-6 border-t border-slate-200 pt-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Connected Edges</h3>
-              <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Add Edges</button>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Connected Edges
+              </h3>
+              <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => onAddOutgoingEdge(selectedNode.id)} disabled={targetNodes.length === 0}>
+                Add Edges
+              </button>
             </div>
             <div className="mt-3 space-y-3">
-                {edges.length === 0 ? (
-                    <p className="text-xs text-slate-500">No outgoing edges yet.</p>
-                ) : edges.map((edge) => (
-                    <EdgeItem key={edge.id} edge={edge} nodes={nodes} />
-                ))}
+              {outgoingEdges.length === 0 ? (
+                <p className="text-xs text-slate-500">No outgoing edges yet.</p>
+              ) : (
+                outgoingEdges.map((edge) => (
+                  <div className="rounded-md border border-slate-200 p-2" key={edge.id}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {edge.id}
+                      </span>
+                      <button className="text-[11px] font-medium text-rose-600 hover:text-rose-700" onClick={() => onDeleteEdge(edge.id)}>
+                        Remove
+                      </button>
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      <select
+                        defaultValue={edge.target}
+                        onChange={(e) =>
+                          onUpdateEdge(edge.id, { target: e.target.value })
+                        }
+                        className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500"
+                      >
+                        <option value="">Select Target</option>
+                        {targetNodes.map((node) => (
+                          <option key={node.id} value={node.id}>
+                            {node.id}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500"
+                        placeholder="Condition"
+                        value={edge.condition}
+                        onChange={(e) =>
+                          onUpdateEdge(edge.id, { condition: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </>
