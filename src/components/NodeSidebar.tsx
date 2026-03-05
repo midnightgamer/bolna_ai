@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import type { FlowNode, FlowEdge } from "../types/flow";
+
+interface NodeSidebarProps {
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  selectedNode: FlowNode | null;
+  onRenameNode: (oldId: string, newId: string) => void;
+  onUpdateNode: (nodeId: string, patch: Partial<Omit<FlowNode, 'id'>>) => void;
+  onDeleteNode: (nodeId: string) => void;
+  onSetStartNode: (nodeId: string) => void;
+  onAddOutgoingEdge: (sourceId: string) => void;
+  onUpdateEdge: (edgeId: string, patch: Partial<Omit<FlowEdge, 'id' | 'source'>>) => void;
+  onDeleteEdge: (edgeId: string) => void;
+}
+
+
+const EdgeItem = ({ edge, nodes }: { edge: FlowEdge, nodes: FlowNode[] }) => {
+  return (
+    <div className="rounded-md border border-slate-200 p-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-slate-500">{edge.id}</span>
+        <button className="text-[11px] font-medium text-rose-600 hover:text-rose-700">Remove</button>
+      </div>
+      <div className="mt-2 space-y-2">
+        <select className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500">
+          <option value="">Select Target</option>
+          {nodes.map((node) => (
+            <option selected={edge.target === node.id} key={node.id} value={node.id}>{node.id}</option>
+          ))}
+        </select>
+        <input className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs outline-none focus:border-blue-500" placeholder="Condition" value={edge.condition} />
+      </div>
+    </div>
+  );
+}
+
+export const NodeSidebar = ({
+  nodes,
+  edges,
+  selectedNode,
+  onRenameNode,
+}: NodeSidebarProps) => {
+    const [renameValue, setRenameValue] = useState(selectedNode?.id ?? "");
+
+    useEffect(() => {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRenameValue(selectedNode?.id ?? "");
+    }, [selectedNode]);
+
+
+  return (
+    <aside className="h-full overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900ˇ">Node Editor</h2>
+        {selectedNode && (
+          <button className="rounded-md border border-rose-200 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">
+            Delete Node
+          </button>
+        )}
+      </div>
+      {selectedNode && (
+        <>
+          <div className="mt-4 space-y-3">
+            <label
+              className="block text-xs font-medium text-slate-700"
+              htmlFor="nodeRename"
+            >
+              Node Id
+            </label>
+            <div className="flex gap-2">
+              <input
+                className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm outline-none ring-0 focus:border-blue-500"
+                id="nodeRename"
+                type="text"
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+              />
+              <button
+                type="button"
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
+                onClick={() => onRenameNode(selectedNode.id, renameValue.trim())}
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+          <div className="mt-4 space-y-3">
+            <label
+              className="block text-xs font-medium text-slate-700"
+              htmlFor="nodeDescription"
+            >
+              Description
+            </label>
+            <textarea
+              className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm outline-none ring-0 focus:border-blue-500"
+              id="nodeDescription"
+              placeholder="Describle this stepˇ"
+              rows={4}
+              value={selectedNode?.description || ""}
+            />
+            <button
+              type="button"
+              className="rounded-md px-3 py-1.5 text-xs font-semibold bg-emerald-100 text-emerald-800"
+            >
+              Start Node
+            </button>
+          </div>
+          <div className="mt-6 border-t border-slate-200 pt-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Connected Edges</h3>
+              <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Add Edges</button>
+            </div>
+            <div className="mt-3 space-y-3">
+                {edges.length === 0 ? (
+                    <p className="text-xs text-slate-500">No outgoing edges yet.</p>
+                ) : edges.map((edge) => (
+                    <EdgeItem key={edge.id} edge={edge} nodes={nodes} />
+                ))}
+            </div>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+};
