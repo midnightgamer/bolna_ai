@@ -26,7 +26,10 @@ function App() {
       type: "ADD_NODE",
       payload: {
         id: `node-${flow.nodes.length + 1}`,
-        position: { x: 100, y: 100 },
+        position: {
+          x: 100 + (flow.nodes.length % 4) * 140,
+          y: 80 + (flow.nodes.length % 5) * 90,
+         },
       },
     });
   };
@@ -179,7 +182,7 @@ function App() {
           />
         </div>
         <div className="col-span-2 h-full">
-          <JsonPreview />
+          <JsonPreview flow={flow} />
         </div>
       </div>
     </div>
