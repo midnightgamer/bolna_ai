@@ -3,15 +3,22 @@ import { FlowCanvas } from "./components/FlowCanvas";
 import { NodeSidebar } from "./components/NodeSidebar";
 import { JsonPreview } from "./components/JsonPreview";
 import { initialFlowState, flowReducer } from "./state/flowReducer";
-import { useReducer, useState } from "react";
+import { useMemo, useReducer, useState } from "react";
 import "reactflow/dist/style.css";
 import type { Connection } from "reactflow";
 import type { FlowNode } from "./types/flow";
+import { useFlowValidation } from "./hooks/useFlowValidation";
 
 function App() {
   const [flow, dispatch] = useReducer(flowReducer, initialFlowState);
+  const validations = useFlowValidation(flow);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialFlowState.nodes[0]?.id ?? null,
+  );
+
+    const selectedNode = useMemo(
+    () => flow.nodes.find((node) => node.id === selectedNodeId) ?? null,
+    [flow.nodes, selectedNodeId]
   );
 
   const AddNode = () => {
@@ -25,8 +32,19 @@ function App() {
   };
 
   const handleRenameNode = (oldId: string, newId: string) => {
-    dispatch({ type: "RENAME_NODE", payload: { oldId, newId } });
+    if (!newId) {
+      return { ok: false, error: 'Node ID is required.' };
+    }
+    if (newId === oldId) {
+      return { ok: true };
+    }
+    if (flow.nodes.some((node) => node.id === newId)) {
+      return { ok: false, error: 'Node ID must be unique.' };
+    }
+
+    dispatch({ type: 'RENAME_NODE', payload: { oldId, newId } });
     setSelectedNodeId(newId);
+    return { ok: true };
   };
 
   const handleNodeSelect = (nodeId: string | null) => {
@@ -115,6 +133,14 @@ function App() {
           Add Node
         </button>
       </div>
+       {validations.globalErrors.length > 0 ? (
+          <div className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {validations.globalErrors.map((error) => (
+              <p key={error}>{error}</p>
+            ))}
+          </div>
+        ) : null}
+
       <div className="grid h-[calc(100%-5.5rem)] grid-cols-12 gap-4">
         <div className="col-span-7 h-full">
           <FlowCanvas
@@ -148,6 +174,8 @@ function App() {
               dispatch({ type: "DELETE_EDGE", payload: { edgeId } });
             }}
             onAddOutgoingEdge={handleAddOutgoingEdge}
+            nodeErrors={selectedNode ? validations.nodeErrors[selectedNode.id] : {}}
+            edgeErrors={validations.edgeErrors}
           />
         </div>
         <div className="col-span-2 h-full">
